@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- =====================================================================
+       DOCUMENT METADATA & PWA / ICON CONFIGURATION
+       ===================================================================== -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090a0f" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/Logo.png" />
+  <link rel="apple-touch-icon" href="./icons/Logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <title>OurPocket — Track • Manage • Grow</title>
+</head>
+<body>
+  <!-- Main mobile-width container for the entire application -->
+  <main class="phone">
+
+    <!-- ===================================================================
+         APP HEADER
+         Expands during sign-in; switches to ".compact" once authenticated.
+         =================================================================== -->
+    <header class="hero" id="appHeader">
+      <div class="brand-lockup">
+        <div class="wallet-badge">
+          <!-- Falls back to a rupee glyph if Logo.png fails to load -->
+          <img
+            src="./icons/Logo.png"
+            alt="OurPocket icon"
+            onerror="this.replaceWith(Object.assign(document.createElement('span'), { className: 'fallback-wallet', textContent: '₹' }))"
+          />
+        </div>
+        <div>
+          <h1 class="brand-title">Our<span>Pocket</span></h1>
+          <p class="tagline">Track • Manage • Grow</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===================================================================
+         AUTHENTICATION FLOW SECTION
+         Shown when no active Supabase session/household context is present.
+         =================================================================== -->
+    <section class="auth-flow" id="authSection">
+      <form id="loginForm">
+        <div class="field">
+          <span class="field-icon" aria-hidden="true">✉</span>
+          <input id="email" type="email" autocomplete="email" required placeholder="Email Address" />
+        </div>
+
+        <div class="field">
+          <span class="field-icon" aria-hidden="true">🔒</span>
+          <input id="password" type="password" autocomplete="current-password" required placeholder="Password" />
+          <!-- Toggles password input between masked ("password") and plain ("text") -->
+          <button class="eye-btn" id="togglePwBtn" type="button" aria-label="Show password">👁</button>
+        </div>
+
+        <div class="options-row">
+          <label class="remember-label">
+            <input id="rememberMe" type="checkbox" checked />
+            <span>Remember email</span>
+          </label>
+          <span class="hint-tag">Household RLS</span>
+        </div>
+
+        <button class="primary-btn" type="submit">
+          <span>Log In</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      </form>
+
+      <!-- Displays login progress, errors, or configuration hints -->
+      <div class="status" id="authStatus">Ready. Configure config.js with your Supabase URL and anon key.</div>
+    </section>
+
+    <!-- ===================================================================
+         AUTHENTICATED WORKSPACE STACK
+         Holds the 4 main tab panels; toggled via [data-tab-panel].
+         =================================================================== -->
+    <section class="view-stack" id="appSection" hidden>
+
+      <!-- -----------------------------------------------------------------
+           TAB 1: HOME (Spend Summary, Donut Breakdown & Recent Expenses)
+           ----------------------------------------------------------------- -->
+      <div class="tab-panel" id="tabHome" data-tab-panel="home">
+        <div class="summary-card">
+          <div class="summary-top">
+            <div class="stat-label">Spend Summary</div>
+            <div class="summary-toggle" role="group" aria-label="Summary spend filter">
+              <button type="button" class="summary-opt active" data-summary="all">All</button>
+              <button type="button" class="summary-opt" data-summary="shared">Shared</button>
+              <button type="button" class="summary-opt" data-summary="private">Private</button>
+            </div>
+          </div>
+          <div class="summary-main-value" id="summarySpendValue">₹0</div>
+          <div class="summary-subtext" id="summarySpendSubtext">All visible expenses • Shared: ₹0 • Private: ₹0</div>
+        </div>
+
+        <section class="donut-card" aria-label="Category spend breakdown">
+          <div class="donut-ring-wrap">
+            <div class="donut-ring" id="homeDonutRing">
+              <div class="donut-center">
+                <div class="donut-center-label">SPENT</div>
+                <div class="donut-center-value" id="homeDonutTotal">₹0</div>
+              </div>
+            </div>
+          </div>
+          <div class="donut-legend" id="homeDonutLegend">
+            <div class="empty-state">No expenses yet.</div>
+          </div>
+        </section>
+
+        <section class="section-card">
+          <div class="card-header-row">
+            <h2 class="section-title">Recent Expenses</h2>
+            <button type="button" class="link-btn" id="jumpActivityBtn">See all</button>
+          </div>
+          <div class="feed-list" id="homeRecentFeed">
+            <div class="empty-state">Loading expenses...</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- -----------------------------------------------------------------
+           TAB 2: ACTIVITY (Scope Filter, Category Popup Filter, Search & Feed)
+           ----------------------------------------------------------------- -->
+      <div class="tab-panel" id="tabActivity" data-tab-panel="activity" hidden>
+        <section class="section-card">
+          <h2 class="section-title">Activity Feed</h2>
+
+          <div class="activity-top-bar">
+            <div class="filter-tabs" role="tablist">
+              <button type="button" class="filter-tab active" data-scope="all">All</button>
+              <button type="button" class="filter-tab" data-scope="shared">Shared</button>
+              <button type="button" class="filter-tab" data-scope="private">Private</button>
+            </div>
+            <button type="button" class="activity-cat-btn" id="activityCategoryTrigger" aria-expanded="false">
+              <span class="activity-cat-btn-icon" id="activityCategoryTriggerIcon" aria-hidden="true" hidden></span>
+              <span class="activity-cat-btn-label" id="activityCategoryTriggerLabel">Category</span>
+            </button>
+          </div>
+
+          <div class="activity-controls">
+            <input
+              id="activitySearchInput"
+              type="search"
+              placeholder="Search note or category..."
+              aria-label="Search expenses by note or category"
+            />
+          </div>
+
+          <div class="feed-list" id="expenseFeed">
+            <div class="empty-state">Loading expenses...</div>
+          </div>
+
+          <button type="button" class="ghost-btn load-more-btn" id="loadMoreExpensesBtn" hidden>
+            Load more expenses
+          </button>
+        </section>
+      </div>
+
+      <!-- -----------------------------------------------------------------
+           TAB 3: INSIGHTS (Monthly Trend Graph + Static Category Donut Card)
+           ----------------------------------------------------------------- -->
+      <div class="tab-panel" id="tabInsights" data-tab-panel="insights" hidden>
+        <!-- Overview Tiles: Monthly Chart Preview + Static Donut Card -->
+        <div class="view-stack" id="insightsOverviewStack">
+          <section
+            class="section-card insight-tile-card"
+            id="insightMonthlyCard"
+            role="button"
+            tabindex="0"
+            aria-label="Open Monthly Spend trend graph with scope and category filters"
+          >
+            <div class="card-header-row">
+              <div>
+                <h2 class="section-title">Monthly Spend</h2>
+                <div class="insight-tile-sub" id="insightMonthlyPreviewSub">Tap to explore multi-month trend</div>
+              </div>
+              <span class="link-btn">Open Graph →</span>
+            </div>
+
+            <div class="monthly-chart-wrap">
+              <div class="chart-peak-badge" id="monthlyPreviewBadge">₹0</div>
+              <svg
+                id="monthlyPreviewSvg"
+                class="monthly-trend-svg"
+                viewBox="0 0 360 155"
+                role="img"
+                aria-label="Monthly expense preview graph"
+              ></svg>
+            </div>
+          </section>
+
+          <!-- Static Donut Breakdown Card (no expand/trend action) -->
+          <section class="section-card breakdown-donut-card" aria-label="Category spend breakdown">
+            <div class="breakdown-ring-wrap">
+              <div class="breakdown-ring" id="insightDonutRing">
+                <div class="breakdown-ring-center">
+                  <div class="breakdown-ring-sub" id="insightDonutSub">Total spent</div>
+                  <div class="breakdown-ring-val" id="insightDonutTotal">₹0</div>
+                  <div class="breakdown-ring-pill" id="insightDonutPill">0 categories</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="breakdown-cat-list" id="insightDonutCategoryList">
+              <div class="empty-state">No expenses yet.</div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Focused Monthly Spend View (shown when selecting Monthly Spend card) -->
+        <section class="section-card monthly-focus-view" id="monthlyFocusView" hidden>
+          <div class="card-header-row">
+            <div>
+              <h2 class="section-title" id="monthlyFocusTitle">Monthly Spend Trend</h2>
+              <div class="insight-tile-sub" id="monthlyFocusSubtitle">Multi-month comparison</div>
+            </div>
+            <button type="button" class="ghost-btn" id="backToInsightsOverviewBtn">← All Tiles</button>
+          </div>
+
+          <div class="monthly-controls-grid">
+            <div class="summary-toggle full-toggle" role="group" aria-label="Monthly graph visibility filter">
+              <button type="button" class="summary-opt active" data-focus-scope="all">All</button>
+              <button type="button" class="summary-opt" data-focus-scope="shared">Shared</button>
+              <button type="button" class="summary-opt" data-focus-scope="private">Private</button>
+            </div>
+
+            <div class="insight-filter-row no-margin">
+              <select id="focusCategorySelect" aria-label="Filter monthly graph by category">
+                <option value="">All Categories</option>
+              </select>
+              <button type="button" class="ghost-btn" id="resetFocusFiltersBtn" hidden>Reset</button>
+            </div>
+          </div>
+
+          <div class="monthly-chart-wrap focus-chart-box">
+            <div class="chart-peak-badge" id="focusSelectedMonthBadge">₹0</div>
+            <svg
+              id="monthlyFocusSvg"
+              class="monthly-trend-svg monthly-focus-svg"
+              viewBox="0 0 380 205"
+              role="img"
+              aria-label="Multi-month spend trend line graph"
+            ></svg>
+          </div>
+
+          <div class="mom-trend-card" id="momTrendCard">
+            <div class="mom-trend-main" id="momTrendHeadline">Month-over-Month Trend</div>
+            <div class="mom-trend-sub" id="momTrendDetail">Tap any month point on the graph to compare</div>
+          </div>
+
+          <div class="yearly-cat-section">
+            <div class="card-header-row compact-header">
+              <h3 class="section-title" id="yearlyCategoryTitle">Category-Wise Spend</h3>
+              <span class="insight-tile-sub" id="yearlyCategorySub">vs previous month</span>
+            </div>
+            <div class="category-list" id="yearlyCategorySpendList"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- -----------------------------------------------------------------
+           TAB 4: BUDGET (Overall Budget Target, Remaining Spend & Category Caps)
+           ----------------------------------------------------------------- -->
+      <div class="tab-panel" id="tabBudget" data-tab-panel="budget" hidden>
+        <section class="section-card">
+          <div class="card-header-row">
+            <h2 class="section-title">Monthly Budget</h2>
+            <span class="hint-tag" id="budgetHouseholdBadge">Household</span>
+          </div>
+
+          <div class="insight-grid">
+            <div class="insight-box">
+              <div class="insight-label">Total Budget</div>
+              <div class="insight-num" id="budgetTotalDisplay">₹0</div>
+            </div>
+            <div class="insight-box">
+              <div class="insight-label">Remaining</div>
+              <div class="insight-num" id="budgetRemainingDisplay">₹0</div>
+            </div>
+          </div>
+
+          <div class="budget-meter-wrap">
+            <div class="budget-meter-meta">
+              <span id="budgetSpentCaption">Spent: ₹0</span>
+              <span id="budgetPctCaption">0% used</span>
+            </div>
+            <div class="cat-bar-track">
+              <div class="cat-bar-fill" id="budgetOverallBar" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <form id="overallBudgetForm" class="budget-form">
+            <div class="budget-input-row">
+              <input
+                id="overallBudgetInput"
+                type="number"
+                step="1"
+                min="0"
+                placeholder="Set total budget in ₹ (e.g., 45000)"
+                aria-label="Set total budget in rupees"
+              />
+              <button class="ghost-btn budget-save-btn" type="submit">Save Budget</button>
+            </div>
+            <div class="status" id="budgetStatus">Saved per household in this browser.</div>
+          </form>
+        </section>
+
+        <section class="section-card">
+          <h2 class="section-title">Category Budget Limits</h2>
+          <form id="categoryBudgetForm" class="budget-cat-form">
+            <div class="budget-cat-row">
+              <select id="budgetCategorySelect" aria-label="Select category for budget limit">
+                <option value="">Select category...</option>
+              </select>
+              <input
+                id="categoryBudgetInput"
+                type="number"
+                step="1"
+                min="0"
+                placeholder="Limit ₹"
+                aria-label="Category budget limit in rupees"
+              />
+              <button class="ghost-btn budget-save-btn" type="submit">Set</button>
+            </div>
+          </form>
+
+          <div class="category-list" id="categoryBudgetList">
+            <div class="empty-state">No category budgets set yet.</div>
+          </div>
+        </section>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- =====================================================================
+       MODAL 1: CATEGORY FILTER POPUP SHEET (ACTIVITY TAB)
+       ===================================================================== -->
+  <div class="sheet-backdrop category-sheet-backdrop" id="categoryPopupSheet" hidden>
+    <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="categoryPopupTitle">
+      <div class="sheet-header">
+        <h2 class="section-title" id="categoryPopupTitle">Filter by Category</h2>
+        <button type="button" class="sheet-close-btn" id="closeCategoryPopupBtn" aria-label="Close">✕</button>
+      </div>
+      <div class="category-grid" id="categoryPopupGrid" role="radiogroup" aria-label="Categories">
+        <div class="empty-state">Loading categories...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 2: ADD EXPENSE SHEET (TRIGGERED BY CENTER "+" FAB)
+       ===================================================================== -->
+  <div class="sheet-backdrop" id="addExpenseSheet" hidden>
+    <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-header">
+        <h2 class="section-title" id="sheetTitle">Add Expense (₹)</h2>
+        <button type="button" class="sheet-close-btn" id="closeSheetBtn" aria-label="Close">✕</button>
+      </div>
+
+      <form id="expenseForm">
+        <div class="field amount-field">
+          <input
+            id="amountInput"
+            type="number"
+            step="0.01"
+            min="0.01"
+            required
+            placeholder="Amount in ₹"
+          />
+        </div>
+
+        <div class="category-picker-block">
+          <div class="category-picker-label">Category</div>
+          <div class="category-grid" id="categoryGrid" role="radiogroup" aria-label="Categories">
+            <div class="empty-state">Loading categories...</div>
+          </div>
+          <input type="hidden" id="categoryInput" required />
+        </div>
+
+        <div class="field note-field">
+          <input
+            id="noteInput"
+            type="text"
+            maxlength="120"
+            placeholder="Note (e.g., DMart groceries, auto, medicines)"
+          />
+        </div>
+
+        <div class="visibility-toggle" role="group" aria-label="Expense visibility">
+          <button type="button" class="vis-option active-shared" id="sharedToggleBtn" data-private="false">
+            <span>Shared (Household)</span>
+          </button>
+          <button type="button" class="vis-option" id="privateToggleBtn" data-private="true">
+            <span>Private (Only Me)</span>
+          </button>
+        </div>
+
+        <button class="primary-btn" type="submit" id="saveExpenseBtn">Save Expense</button>
+        <div class="status" id="expenseStatus">Shared items appear for your household; private items stay yours.</div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       BOTTOM NAVIGATION DOCK (4 TABS + CENTER "+" ACTION BUTTON)
+       ===================================================================== -->
+  <nav class="bottom-nav" id="bottomNav" aria-label="Primary navigation" hidden>
+    <button type="button" class="nav-item active" data-nav="home">
+      <span class="nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 10.5L12 3l9 7.5" />
+          <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+        </svg>
+      </span>
+      <span class="nav-label">Home</span>
+    </button>
+
+    <button type="button" class="nav-item" data-nav="activity">
+      <span class="nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+          <path d="M14 3v5h5" />
+          <path d="M9 13h6" />
+          <path d="M9 17h4" />
+        </svg>
+      </span>
+      <span class="nav-label">Activity</span>
+    </button>
+
+    <button type="button" class="nav-fab" id="openAddExpenseBtn" aria-label="Add expense">
+      <span class="nav-fab-plus" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5v14" />
+          <path d="M5 12h14" />
+        </svg>
+      </span>
+    </button>
+
+    <button type="button" class="nav-item" data-nav="insights">
+      <span class="nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 20v-6" />
+          <path d="M10 20V10" />
+          <path d="M16 20V4" />
+          <path d="M22 20v-9" />
+        </svg>
+      </span>
+      <span class="nav-label">Insights</span>
+    </button>
+
+    <button type="button" class="nav-item" data-nav="budget">
+      <span class="nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="5" width="20" height="14" rx="2" />
+          <path d="M2 10h20" />
+          <path d="M6 15h4" />
+        </svg>
+      </span>
+      <span class="nav-label">Budget</span>
+    </button>
+  </nav>
+
+  <!-- =====================================================================
+       APPLICATION BOOTSTRAP & SESSION / REALTIME ORCHESTRATION
+       ===================================================================== -->
+  <script type="module">
+    import { supabase, getHouseholdContext, subscribeToExpenses } from "./supabaseClient.js";
+    import { createExpensesModule } from "./expenses.js";
+
+    const appHeader = document.getElementById("appHeader");
+    const authSection = document.getElementById("authSection");
+    const appSection = document.getElementById("appSection");
+    const bottomNav = document.getElementById("bottomNav");
+    const navItems = Array.from(document.querySelectorAll(".nav-item[data-nav]"));
+    const tabPanels = Array.from(document.querySelectorAll(".tab-panel[data-tab-panel]"));
+    const jumpActivityBtn = document.getElementById("jumpActivityBtn");
+
+    const addExpenseSheet = document.getElementById("addExpenseSheet");
+    const openAddExpenseBtn = document.getElementById("openAddExpenseBtn");
+    const closeSheetBtn = document.getElementById("closeSheetBtn");
+    const amountInput = document.getElementById("amountInput");
+
+    const budgetHouseholdBadge = document.getElementById("budgetHouseholdBadge");
+
+    const loginForm = document.getElementById("loginForm");
+    const authStatus = document.getElementById("authStatus");
+    const emailInput = document.getElementById("email");
+    const passwordInput = document.getElementById("password");
+    const togglePwBtn = document.getElementById("togglePwBtn");
+    const rememberMe = document.getElementById("rememberMe");
+
+    let currentCtx = null;
+    let realtimeChannel = null;
+
+    const SAVED_EMAIL_KEY = "ourpocket_saved_email";
+    const savedEmail = localStorage.getItem(SAVED_EMAIL_KEY);
+    if (savedEmail) {
+      emailInput.value = savedEmail;
+      rememberMe.checked = true;
+    }
+
+    togglePwBtn.addEventListener("click", () => {
+      const isHidden = passwordInput.type === "password";
+      passwordInput.type = isHidden ? "text" : "password";
+      togglePwBtn.textContent = isHidden ? "🙈" : "👁";
+    });
+
+    function setActiveTab(tabName) {
+      tabPanels.forEach((panel) => {
+        panel.hidden = panel.dataset.tabPanel !== tabName;
+      });
+      navItems.forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.nav === tabName);
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function openSheet() {
+      addExpenseSheet.hidden = false;
+      setTimeout(() => amountInput?.focus(), 60);
+    }
+
+    function closeSheet() {
+      addExpenseSheet.hidden = true;
+    }
+
+    navItems.forEach((btn) => {
+      btn.addEventListener("click", () => setActiveTab(btn.dataset.nav));
+    });
+
+    jumpActivityBtn.addEventListener("click", () => setActiveTab("activity"));
+    openAddExpenseBtn.addEventListener("click", openSheet);
+    closeSheetBtn.addEventListener("click", closeSheet);
+    addExpenseSheet.addEventListener("click", (e) => {
+      if (e.target === addExpenseSheet) closeSheet();
+    });
+
+    const expensesMod = createExpensesModule({
+      getContext: () => currentCtx,
+      onSaved: () => closeSheet()
+    });
+
+    async function initWorkspace() {
+      try {
+        const ctx = await getHouseholdContext();
+        currentCtx = ctx;
+
+        if (!ctx?.user) {
+          if (realtimeChannel) {
+            await supabase.removeChannel(realtimeChannel);
+            realtimeChannel = null;
+          }
+          expensesMod.closePopups();
+          closeSheet();
+          appHeader.classList.remove("compact");
+          bottomNav.hidden = true;
+          authSection.hidden = false;
+          appSection.hidden = true;
+          return;
+        }
+
+        appHeader.classList.add("compact");
+        bottomNav.hidden = false;
+        authSection.hidden = true;
+        appSection.hidden = false;
+
+        budgetHouseholdBadge.textContent = ctx.membership?.families?.name || "Household";
+
+        setActiveTab("home");
+        expensesMod.init({
+          familyId: ctx.membership?.family_id,
+          categories: ctx.categories,
+          categoryError: ctx.categoryError
+        });
+        await expensesMod.refresh();
+
+        if (ctx.membership?.family_id && !realtimeChannel) {
+          realtimeChannel = subscribeToExpenses(ctx.membership.family_id, () => {
+            expensesMod.refresh();
+          });
+        }
+      } catch (err) {
+        expensesMod.closePopups();
+        closeSheet();
+        appHeader.classList.remove("compact");
+        bottomNav.hidden = true;
+        authSection.hidden = false;
+        appSection.hidden = true;
+        authStatus.textContent = `Workspace error: ${err.message}`;
+      }
+    }
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      authStatus.textContent = "Signing in...";
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+
+      if (rememberMe.checked) {
+        localStorage.setItem(SAVED_EMAIL_KEY, email);
+      } else {
+        localStorage.removeItem(SAVED_EMAIL_KEY);
+      }
+
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        authStatus.textContent = `Log in failed: ${error.message}`;
+        return;
+      }
+
+      authStatus.textContent = "Signed in. Loading expenses...";
+      await initWorkspace();
+    });
+
+    initWorkspace();
+  </script>
+</body>
+</html>

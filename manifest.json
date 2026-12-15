@@ -1,0 +1,10 @@
+{
+  "name": "OurPocket",
+  "short_name": "OurPocket",
+  "description": "Mobile-first shared and private household expense tracker in INR",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0d12",
+  "theme_color": "#0b0d12"
+}
