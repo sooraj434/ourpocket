@@ -221,19 +221,19 @@
             <button type="button" class="ghost-btn" id="backToInsightsOverviewBtn">← All Tiles</button>
           </div>
 
-          <div class="monthly-controls-grid">
-            <div class="summary-toggle full-toggle" role="group" aria-label="Monthly graph visibility filter">
+          <div class="monthly-filter-bar">
+            <div class="summary-toggle" role="group" aria-label="Monthly graph visibility filter">
               <button type="button" class="summary-opt active" data-focus-scope="all">All</button>
               <button type="button" class="summary-opt" data-focus-scope="shared">Shared</button>
               <button type="button" class="summary-opt" data-focus-scope="private">Private</button>
             </div>
 
-            <div class="insight-filter-row no-margin">
-              <select id="focusCategorySelect" aria-label="Filter monthly graph by category">
-                <option value="">All Categories</option>
-              </select>
-              <button type="button" class="ghost-btn" id="resetFocusFiltersBtn" hidden>Reset</button>
-            </div>
+            <button type="button" class="activity-cat-btn focus-cat-trigger" id="focusCategoryTrigger" aria-expanded="false">
+              <span class="activity-cat-btn-icon" id="focusCategoryTriggerIcon" aria-hidden="true" hidden></span>
+              <span class="activity-cat-btn-label" id="focusCategoryTriggerLabel">Category</span>
+            </button>
+
+            <button type="button" class="ghost-btn focus-reset-btn" id="resetFocusFiltersBtn" hidden>Reset</button>
           </div>
 
           <div class="monthly-chart-wrap focus-chart-box">
@@ -338,7 +338,7 @@
   </main>
 
   <!-- =====================================================================
-       MODAL 1: CATEGORY FILTER POPUP SHEET (ACTIVITY TAB)
+       MODAL 1: CATEGORY FILTER POPUP SHEET (ACTIVITY TAB & MONTHLY GRAPH)
        ===================================================================== -->
   <div class="sheet-backdrop category-sheet-backdrop" id="categoryPopupSheet" hidden>
     <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="categoryPopupTitle">

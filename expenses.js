@@ -26,6 +26,7 @@ const CATEGORY_SWATCHES = [
 
 const EXACT_CATEGORY_SVGS = {
   "transport & fuel": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h11V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14z"/><path d="M7 8h4v4H7z"/><path d="M14 10h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0v-6.5L19 8"/></svg>`,
+  "vehicle maintenance": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`,
   "medical & pharmacy": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v12"/><path d="M6 12h12"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg>`,
   "groceries": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.5L22 7H6"/></svg>`,
   "mobile, internet & dth": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/><path d="M9 6h6"/></svg>`,
@@ -44,6 +45,9 @@ const EXACT_CATEGORY_SVGS = {
 function getCategorySvg(categoryName = "") {
   const key = String(categoryName).trim().toLowerCase();
   if (EXACT_CATEGORY_SVGS[key]) return EXACT_CATEGORY_SVGS[key];
+  if (key.includes("vehicle") || key.includes("maintenance") || key.includes("service")) {
+    return EXACT_CATEGORY_SVGS["vehicle maintenance"];
+  }
   if (key.includes("transport") || key.includes("fuel")) return EXACT_CATEGORY_SVGS["transport & fuel"];
   if (key.includes("medical") || key.includes("pharmacy")) return EXACT_CATEGORY_SVGS["medical & pharmacy"];
   if (key.includes("grocer")) return EXACT_CATEGORY_SVGS["groceries"];
@@ -146,7 +150,9 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
   const monthlyFocusSubtitle = document.getElementById("monthlyFocusSubtitle");
   const backToInsightsOverviewBtn = document.getElementById("backToInsightsOverviewBtn");
   const focusScopeOpts = Array.from(document.querySelectorAll("[data-focus-scope]"));
-  const focusCategorySelect = document.getElementById("focusCategorySelect");
+  const focusCategoryTrigger = document.getElementById("focusCategoryTrigger");
+  const focusCategoryTriggerIcon = document.getElementById("focusCategoryTriggerIcon");
+  const focusCategoryTriggerLabel = document.getElementById("focusCategoryTriggerLabel");
   const resetFocusFiltersBtn = document.getElementById("resetFocusFiltersBtn");
   const focusSelectedMonthBadge = document.getElementById("focusSelectedMonthBadge");
   const monthlyFocusSvg = document.getElementById("monthlyFocusSvg");
@@ -203,6 +209,7 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
   let focusScope = "all";
   let focusCategoryId = "";
   let focusSelectedMonthKey = "";
+  let popupTarget = "activity"; // "activity" | "focus"
 
   let activeFamilyId = "default";
   let budgetConfig = { total: 0, categories: {} };
@@ -305,7 +312,7 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
   }
 
   /* -----------------------------------------------------------------------
-     ADD EXPENSE & ACTIVITY CATEGORY FILTER HELPERS
+     ADD EXPENSE & TILE CATEGORY FILTER POPUP HELPERS
      ----------------------------------------------------------------------- */
 
   function setPrivacyMode(isPrivate) {
@@ -342,9 +349,29 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
     }
   }
 
+  function updateFocusCategoryTrigger(catId) {
+    if (catId && categoryNameById.has(catId)) {
+      const name = categoryNameById.get(catId);
+      focusCategoryTriggerIcon.innerHTML = getCategorySvg(name);
+      focusCategoryTriggerIcon.hidden = false;
+      focusCategoryTriggerLabel.textContent = name;
+      focusCategoryTrigger.classList.add("active-filter");
+    } else {
+      focusCategoryTriggerIcon.innerHTML = "";
+      focusCategoryTriggerIcon.hidden = true;
+      focusCategoryTriggerLabel.textContent = "Category";
+      focusCategoryTrigger.classList.remove("active-filter");
+    }
+  }
+
   function selectActivityFilterCategory(catId) {
     selectedFilterCategoryId = catId || "";
     updateActivityCategoryTrigger(selectedFilterCategoryId);
+  }
+
+  function selectFocusFilterCategory(catId) {
+    focusCategoryId = catId || "";
+    updateFocusCategoryTrigger(focusCategoryId);
   }
 
   function renderPopupGrid() {
@@ -357,12 +384,14 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
       return;
     }
 
+    const currentSelected = popupTarget === "focus" ? focusCategoryId : selectedFilterCategoryId;
+
     const allOptionHtml = `
       <button
         type="button"
-        class="cat-tile ${selectedFilterCategoryId === "" ? "selected" : ""}"
+        class="cat-tile ${currentSelected === "" ? "selected" : ""}"
         role="radio"
-        aria-checked="${selectedFilterCategoryId === "" ? "true" : "false"}"
+        aria-checked="${currentSelected === "" ? "true" : "false"}"
         data-popup-cat-id=""
       >
         <span class="cat-tile-name">All Categories</span>
@@ -371,7 +400,7 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
 
     const tilesHtml = loadedCategories
       .map((cat) => {
-        const isSelected = Boolean(selectedFilterCategoryId) && selectedFilterCategoryId === String(cat.id);
+        const isSelected = Boolean(currentSelected) && currentSelected === String(cat.id);
         const iconSvg = getCategorySvg(cat.name);
         return `
           <button
@@ -392,16 +421,28 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
 
     Array.from(categoryPopupGrid.querySelectorAll(".cat-tile[data-popup-cat-id]")).forEach((tile) => {
       tile.addEventListener("click", () => {
-        selectActivityFilterCategory(tile.dataset.popupCatId);
-        visibleLimit = PAGE_SIZE;
-        renderFeed();
+        const picked = tile.dataset.popupCatId;
+        if (popupTarget === "focus") {
+          selectFocusFilterCategory(picked);
+          focusSelectedMonthKey = "";
+          renderFocusedMonthlyGraph();
+        } else {
+          selectActivityFilterCategory(picked);
+          visibleLimit = PAGE_SIZE;
+          renderFeed();
+        }
         closePopups();
       });
     });
   }
 
-  function openCategoryPopup() {
-    activityCategoryTrigger.setAttribute("aria-expanded", "true");
+  function openCategoryPopup(target = "activity") {
+    popupTarget = target;
+    if (target === "focus") {
+      focusCategoryTrigger.setAttribute("aria-expanded", "true");
+    } else {
+      activityCategoryTrigger.setAttribute("aria-expanded", "true");
+    }
     renderPopupGrid();
     categoryPopupSheet.hidden = false;
   }
@@ -409,6 +450,7 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
   function closePopups() {
     categoryPopupSheet.hidden = true;
     activityCategoryTrigger.setAttribute("aria-expanded", "false");
+    focusCategoryTrigger.setAttribute("aria-expanded", "false");
   }
 
   /* -----------------------------------------------------------------------
@@ -507,31 +549,16 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
     }
   }
 
-  function syncFocusCategorySelect(categories = []) {
-    const prev = focusCategoryId;
-    focusCategorySelect.innerHTML =
-      `<option value="">All Categories</option>` +
-      categories
-        .map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`)
-        .join("");
-    if (prev && categories.some((c) => String(c.id) === String(prev))) {
-      focusCategorySelect.value = prev;
-    } else {
-      focusCategoryId = "";
-      focusCategorySelect.value = "";
-    }
-  }
-
   function renderCategories(categories = [], categoryError = null) {
     categoryNameById = new Map();
     loadedCategoryError = categoryError;
     const previousSelection = categoryInput.value;
     const previousFilterCat = selectedFilterCategoryId;
+    const previousFocusCat = focusCategoryId;
 
     const validCategories = (categories || []).filter((cat) => cat?.id && cat?.name);
     loadedCategories = validCategories;
     populateBudgetCategorySelect(validCategories);
-    syncFocusCategorySelect(validCategories);
 
     if (!validCategories.length) {
       categoryGrid.innerHTML = `<div class="empty-state">${
@@ -541,6 +568,7 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
       }</div>`;
       categoryInput.value = "";
       selectActivityFilterCategory("");
+      selectFocusFilterCategory("");
       expenseStatus.textContent = categoryError
         ? `Could not load categories (${categoryError}).`
         : "No categories found for your household in Supabase yet.";
@@ -582,6 +610,12 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
       selectActivityFilterCategory(previousFilterCat);
     } else {
       selectActivityFilterCategory("");
+    }
+
+    if (previousFocusCat && categoryNameById.has(previousFocusCat)) {
+      selectFocusFilterCategory(previousFocusCat);
+    } else {
+      selectFocusFilterCategory("");
     }
 
     expenseStatus.textContent = "Shared items appear for your household; private items stay yours.";
@@ -1073,8 +1107,7 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
       row.addEventListener("click", () => {
         const pickedId = row.dataset.yearlyCat;
         if (!pickedId) return;
-        focusCategoryId = focusCategoryId === pickedId ? "" : pickedId;
-        focusCategorySelect.value = focusCategoryId;
+        selectFocusFilterCategory(focusCategoryId === pickedId ? "" : pickedId);
         focusSelectedMonthKey = "";
         renderFocusedMonthlyGraph();
       });
@@ -1167,8 +1200,7 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
   function openFocusGraph({ categoryId = "" } = {}) {
     isFocusGraphOpen = true;
     if (categoryId) {
-      focusCategoryId = categoryId;
-      focusCategorySelect.value = categoryId;
+      selectFocusFilterCategory(categoryId);
     }
     renderFocusedMonthlyGraph();
   }
@@ -1242,17 +1274,12 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
     });
   });
 
-  focusCategorySelect.addEventListener("change", () => {
-    focusCategoryId = focusCategorySelect.value;
-    focusSelectedMonthKey = "";
-    renderFocusedMonthlyGraph();
-  });
+  focusCategoryTrigger.addEventListener("click", () => openCategoryPopup("focus"));
 
   resetFocusFiltersBtn.addEventListener("click", () => {
     focusScope = "all";
-    focusCategoryId = "";
     focusSelectedMonthKey = "";
-    focusCategorySelect.value = "";
+    selectFocusFilterCategory("");
     focusScopeOpts.forEach((b) => b.classList.toggle("active", b.dataset.focusScope === "all"));
     renderFocusedMonthlyGraph();
   });
@@ -1299,7 +1326,7 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
     categoryBudgetInput.value = "";
   });
 
-  activityCategoryTrigger.addEventListener("click", openCategoryPopup);
+  activityCategoryTrigger.addEventListener("click", () => openCategoryPopup("activity"));
   closeCategoryPopupBtn.addEventListener("click", closePopups);
   categoryPopupSheet.addEventListener("click", (e) => {
     if (e.target === categoryPopupSheet) closePopups();

@@ -351,13 +351,6 @@ button.ghost-btn {
   flex-shrink: 0;
 }
 
-.summary-toggle.full-toggle {
-  width: 100%;
-  margin-left: 0;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-}
-
 .summary-opt {
   padding: 5px 10px;
   border-radius: 9px;
@@ -663,7 +656,7 @@ button.ghost-btn {
 }
 
 /* =========================================================================
-   CATEGORY TILE GRID (ADD EXPENSE & ACTIVITY FILTER POPUP)
+   CATEGORY TILE GRID (ADD EXPENSE & CATEGORY FILTER POPUP)
    ========================================================================= */
 .category-picker-block {
   margin-bottom: 14px;
@@ -1101,27 +1094,39 @@ button.ghost-btn {
   pointer-events: none;
 }
 
-.monthly-controls-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.insight-filter-row {
+.monthly-filter-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 6px;
 }
 
-.insight-filter-row.no-margin {
-  margin-bottom: 0;
+.monthly-filter-bar .summary-toggle {
+  flex: 1;
+  min-width: 0;
+  margin-left: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
 }
 
-.insight-filter-row select {
-  padding: 10px 12px;
-  border-radius: 12px;
-  font-size: 0.84rem;
+.monthly-filter-bar .summary-opt {
+  padding: 6px 6px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.focus-cat-trigger {
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 0.72rem;
+  max-width: 112px;
+}
+
+.focus-reset-btn {
+  padding: 6px 9px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .mom-trend-card {
