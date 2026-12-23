@@ -11,7 +11,7 @@ export const supabase = createClient(
 );
 
 /* =========================================================================
-   CURRENCY FORMATTING HELPER
+   CURRENCY & DATE HELPERS
    ========================================================================= */
 
 export function formatINR(amount) {
@@ -21,6 +21,13 @@ export function formatINR(amount) {
     currency: "INR",
     maximumFractionDigits: 2
   }).format(num);
+}
+
+function getLocalDateISO(dateObj = new Date()) {
+  const year = dateObj.getFullYear();
+  const month = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const day = String(dateObj.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 /* =========================================================================
@@ -107,7 +114,15 @@ export async function listExpenses({ familyId, userId, scope = "all" }) {
    EXPENSE MUTATIONS (CREATE & UPDATE)
    ========================================================================= */
 
-export async function addExpense({ familyId, userId, amount, categoryId, note, isPrivate }) {
+export async function addExpense({
+  familyId,
+  userId,
+  amount,
+  categoryId,
+  note,
+  isPrivate,
+  expenseDate
+}) {
   const {
     data: { user },
     error: authError
@@ -117,7 +132,7 @@ export async function addExpense({ familyId, userId, amount, categoryId, note, i
 
   const actorId = user?.id || userId;
   const visibility = isPrivate ? "private" : "shared";
-  const today = new Date().toISOString().slice(0, 10);
+  const resolvedDate = expenseDate || getLocalDateISO();
 
   const { data, error } = await supabase
     .from("expenses")
@@ -129,7 +144,7 @@ export async function addExpense({ familyId, userId, amount, categoryId, note, i
       amount: Number(amount),
       category_id: categoryId || null,
       description: note?.trim() || "",
-      expense_date: today
+      expense_date: resolvedDate
     })
     .select(
       "id, family_id, created_by, owner_id, visibility, amount, category_id, description, expense_date, created_at"
@@ -140,7 +155,16 @@ export async function addExpense({ familyId, userId, amount, categoryId, note, i
   return data;
 }
 
-export async function updateExpense({ id, familyId, userId, amount, categoryId, note, isPrivate }) {
+export async function updateExpense({
+  id,
+  familyId,
+  userId,
+  amount,
+  categoryId,
+  note,
+  isPrivate,
+  expenseDate
+}) {
   const {
     data: { user },
     error: authError
@@ -158,6 +182,10 @@ export async function updateExpense({ id, familyId, userId, amount, categoryId, 
     category_id: categoryId || null,
     description: note?.trim() || ""
   };
+
+  if (expenseDate) {
+    payload.expense_date = expenseDate;
+  }
 
   let query = supabase
     .from("expenses")

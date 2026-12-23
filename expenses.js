@@ -68,6 +68,20 @@ function getCategorySvg(categoryName = "") {
   return EXACT_CATEGORY_SVGS.default;
 }
 
+function getTodayDateInputValue() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function toDateInputValue(item) {
+  const raw = item?.expense_date || item?.created_at;
+  if (!raw) return getTodayDateInputValue();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(raw))) return String(raw);
+  const dt = new Date(raw);
+  if (Number.isNaN(dt.getTime())) return getTodayDateInputValue();
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+
 function getExpenseDateObj(item) {
   const raw = item.expense_date || item.created_at;
   if (!raw) return null;
@@ -183,6 +197,7 @@ export function createExpensesModule({ getContext, onOpenEdit, onSaved } = {}) {
   const categoryGrid = document.getElementById("categoryGrid");
   const categoryInput = document.getElementById("categoryInput");
   const noteInput = document.getElementById("noteInput");
+  const expenseDateInput = document.getElementById("expenseDateInput");
   const sharedToggleBtn = document.getElementById("sharedToggleBtn");
   const privateToggleBtn = document.getElementById("privateToggleBtn");
   const saveExpenseBtn = document.getElementById("saveExpenseBtn");
@@ -229,6 +244,7 @@ export function createExpensesModule({ getContext, onOpenEdit, onSaved } = {}) {
     saveExpenseBtn.textContent = "Save Expense";
     amountInput.value = "";
     noteInput.value = "";
+    if (expenseDateInput) expenseDateInput.value = getTodayDateInputValue();
     selectCategory("");
     setPrivacyMode(false);
     expenseStatus.textContent = "Shared items appear for your household; private items stay yours.";
@@ -243,6 +259,7 @@ export function createExpensesModule({ getContext, onOpenEdit, onSaved } = {}) {
     saveExpenseBtn.textContent = "Update Expense";
     amountInput.value = String(Number(item.amount || 0));
     noteInput.value = item.description || "";
+    if (expenseDateInput) expenseDateInput.value = toDateInputValue(item);
     selectCategory(item.category_id ? String(item.category_id) : "");
     setPrivacyMode(isPrivateExpense(item));
     expenseStatus.textContent = "Updating this expense will sync across your household.";
@@ -695,7 +712,6 @@ export function createExpensesModule({ getContext, onOpenEdit, onSaved } = {}) {
         </div>
         <div class="expense-right">
           <div class="expense-amt">${formatINR(item.amount)}</div>
-          <span class="expense-edit-hint" aria-hidden="true">✎</span>
         </div>
       </div>
     `;
@@ -1342,6 +1358,7 @@ export function createExpensesModule({ getContext, onOpenEdit, onSaved } = {}) {
       return;
     }
 
+    const expenseDate = expenseDateInput?.value || getTodayDateInputValue();
     const isEditing = Boolean(editingExpenseId);
     saveExpenseBtn.disabled = true;
     expenseStatus.textContent = isEditing ? "Updating expense..." : "Saving expense...";
@@ -1355,7 +1372,8 @@ export function createExpensesModule({ getContext, onOpenEdit, onSaved } = {}) {
           amount,
           categoryId: categoryInput.value || null,
           note: noteInput.value,
-          isPrivate: isPrivateSelected
+          isPrivate: isPrivateSelected,
+          expenseDate
         });
         expenseStatus.textContent = `Updated ${formatINR(amount)} (${isPrivateSelected ? "Private" : "Shared"}).`;
       } else {
@@ -1365,7 +1383,8 @@ export function createExpensesModule({ getContext, onOpenEdit, onSaved } = {}) {
           amount,
           categoryId: categoryInput.value || null,
           note: noteInput.value,
-          isPrivate: isPrivateSelected
+          isPrivate: isPrivateSelected,
+          expenseDate
         });
         expenseStatus.textContent = `Saved ${formatINR(amount)} (${isPrivateSelected ? "Private" : "Shared"}).`;
       }
