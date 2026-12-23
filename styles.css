@@ -1497,3 +1497,30 @@ button.ghost-btn {
   height: 22px;
   display: block;
 }
+
+/* Append or merge into your existing styles.css */
+.expense-item[data-expense-id] {
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease;
+}
+
+.expense-item[data-expense-id]:hover {
+  border-color: rgba(239, 68, 68, 0.35);
+  background: #141720;
+}
+
+.expense-item[data-expense-id]:active {
+  transform: scale(0.992);
+}
+
+.expense-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.expense-edit-hint {
+  font-size: 0.72rem;
+  color: #9ca3af;
+}

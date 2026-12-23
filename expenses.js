@@ -1,4 +1,4 @@
-import { listExpenses, addExpense, formatINR } from "./supabaseClient.js";
+import { listExpenses, addExpense, updateExpense, formatINR } from "./supabaseClient.js";
 
 /* =========================================================================
    CONSTANTS & CATEGORY SVG ICON MAP
@@ -35,18 +35,26 @@ const EXACT_CATEGORY_SVGS = {
   "shopping & clothing": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>`,
   "travel": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.7 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>`,
   "electricity, water & gas": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>`,
+  "family expense": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+  "entertainments": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 9l5 3-5 3V9z"/></svg>`,
+  "other": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>`,
   "default": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5"/></svg>`
 };
-
-/* =========================================================================
-   PURE HELPERS
-   ========================================================================= */
 
 function getCategorySvg(categoryName = "") {
   const key = String(categoryName).trim().toLowerCase();
   if (EXACT_CATEGORY_SVGS[key]) return EXACT_CATEGORY_SVGS[key];
   if (key.includes("vehicle") || key.includes("maintenance") || key.includes("service")) {
     return EXACT_CATEGORY_SVGS["vehicle maintenance"];
+  }
+  if (key.includes("family") || key.includes("household")) {
+    return EXACT_CATEGORY_SVGS["family expense"];
+  }
+  if (key.includes("entertain") || key.includes("movie") || key.includes("cinema") || key.includes("ott") || key.includes("game")) {
+    return EXACT_CATEGORY_SVGS["entertainments"];
+  }
+  if (key === "other" || key.includes("misc")) {
+    return EXACT_CATEGORY_SVGS.other;
   }
   if (key.includes("transport") || key.includes("fuel")) return EXACT_CATEGORY_SVGS["transport & fuel"];
   if (key.includes("medical") || key.includes("pharmacy")) return EXACT_CATEGORY_SVGS["medical & pharmacy"];
@@ -117,11 +125,7 @@ function formatCompactINR(val) {
   return `₹${Math.round(num)}`;
 }
 
-/* =========================================================================
-   EXPENSES, INSIGHTS & BUDGET MODULE FACTORY
-   ========================================================================= */
-
-export function createExpensesModule({ getContext, onSaved } = {}) {
+export function createExpensesModule({ getContext, onOpenEdit, onSaved } = {}) {
   const summarySpendValue = document.getElementById("summarySpendValue");
   const summarySpendSubtext = document.getElementById("summarySpendSubtext");
   const summaryOpts = Array.from(document.querySelectorAll(".summary-opt[data-summary]"));
@@ -131,14 +135,12 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
   const homeDonutTotal = document.getElementById("homeDonutTotal");
   const homeDonutLegend = document.getElementById("homeDonutLegend");
 
-  // Insights overview tiles + focused multi-month graph view
   const insightsOverviewStack = document.getElementById("insightsOverviewStack");
   const insightMonthlyCard = document.getElementById("insightMonthlyCard");
   const insightMonthlyPreviewSub = document.getElementById("insightMonthlyPreviewSub");
   const monthlyPreviewBadge = document.getElementById("monthlyPreviewBadge");
   const monthlyPreviewSvg = document.getElementById("monthlyPreviewSvg");
 
-  // Static screenshot-style donut breakdown card
   const insightDonutRing = document.getElementById("insightDonutRing");
   const insightDonutSub = document.getElementById("insightDonutSub");
   const insightDonutTotal = document.getElementById("insightDonutTotal");
@@ -175,6 +177,7 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
   const categoryBudgetInput = document.getElementById("categoryBudgetInput");
   const categoryBudgetList = document.getElementById("categoryBudgetList");
 
+  const sheetTitle = document.getElementById("sheetTitle");
   const expenseForm = document.getElementById("expenseForm");
   const amountInput = document.getElementById("amountInput");
   const categoryGrid = document.getElementById("categoryGrid");
@@ -197,6 +200,7 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
   const closeCategoryPopupBtn = document.getElementById("closeCategoryPopupBtn");
   const categoryPopupGrid = document.getElementById("categoryPopupGrid");
 
+  let editingExpenseId = null;
   let isPrivateSelected = false;
   let activeScope = "all";
   let activeSummaryScope = "all";
@@ -204,12 +208,11 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
   let selectedFilterCategoryId = "";
   let visibleLimit = PAGE_SIZE;
 
-  // Focused Monthly Spend state
   let isFocusGraphOpen = false;
   let focusScope = "all";
   let focusCategoryId = "";
   let focusSelectedMonthKey = "";
-  let popupTarget = "activity"; // "activity" | "focus"
+  let popupTarget = "activity";
 
   let activeFamilyId = "default";
   let budgetConfig = { total: 0, categories: {} };
@@ -220,9 +223,43 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
   let loadedCategoryError = null;
   let categoryNameById = new Map();
 
-  /* -----------------------------------------------------------------------
-     BUDGET STORAGE & RENDERER
-     ----------------------------------------------------------------------- */
+  function startAddExpense() {
+    editingExpenseId = null;
+    sheetTitle.textContent = "Add Expense (₹)";
+    saveExpenseBtn.textContent = "Save Expense";
+    amountInput.value = "";
+    noteInput.value = "";
+    selectCategory("");
+    setPrivacyMode(false);
+    expenseStatus.textContent = "Shared items appear for your household; private items stay yours.";
+  }
+
+  function openEditExpense(expenseId) {
+    const item = latestRows.find((r) => String(r.id) === String(expenseId));
+    if (!item) return;
+
+    editingExpenseId = item.id;
+    sheetTitle.textContent = "Edit Expense (₹)";
+    saveExpenseBtn.textContent = "Update Expense";
+    amountInput.value = String(Number(item.amount || 0));
+    noteInput.value = item.description || "";
+    selectCategory(item.category_id ? String(item.category_id) : "");
+    setPrivacyMode(isPrivateExpense(item));
+    expenseStatus.textContent = "Updating this expense will sync across your household.";
+    if (typeof onOpenEdit === "function") onOpenEdit(item);
+  }
+
+  function bindExpenseRowClickHandlers(container) {
+    container.querySelectorAll("[data-expense-id]").forEach((row) => {
+      row.addEventListener("click", () => openEditExpense(row.dataset.expenseId));
+      row.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openEditExpense(row.dataset.expenseId);
+        }
+      });
+    });
+  }
 
   function loadBudgetForFamily(familyId) {
     activeFamilyId = familyId || "default";
@@ -310,10 +347,6 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
       })
       .join("");
   }
-
-  /* -----------------------------------------------------------------------
-     ADD EXPENSE & TILE CATEGORY FILTER POPUP HELPERS
-     ----------------------------------------------------------------------- */
 
   function setPrivacyMode(isPrivate) {
     isPrivateSelected = isPrivate;
@@ -452,10 +485,6 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
     activityCategoryTrigger.setAttribute("aria-expanded", "false");
     focusCategoryTrigger.setAttribute("aria-expanded", "false");
   }
-
-  /* -----------------------------------------------------------------------
-     CATEGORY NAME LOOKUP & HOME SUMMARY / DONUT RENDERERS
-     ----------------------------------------------------------------------- */
 
   function resolveCategoryName(item) {
     if (item.categories?.name) return item.categories.name;
@@ -618,7 +647,9 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
       selectFocusFilterCategory("");
     }
 
-    expenseStatus.textContent = "Shared items appear for your household; private items stay yours.";
+    if (!editingExpenseId) {
+      expenseStatus.textContent = "Shared items appear for your household; private items stay yours.";
+    }
   }
 
   function renderSummary() {
@@ -638,10 +669,6 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
     renderDonutTile();
   }
 
-  /* -----------------------------------------------------------------------
-     EXPENSE CARDS, GROUPING, FILTERING & ACTIVITY FEED RENDERER
-     ----------------------------------------------------------------------- */
-
   function formatExpenseCard(item) {
     const catName = resolveCategoryName(item);
     const iconSvg = getCategorySvg(catName);
@@ -655,7 +682,7 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
       : "";
 
     return `
-      <div class="expense-item">
+      <div class="expense-item" role="button" tabindex="0" data-expense-id="${escapeHTML(item.id)}" aria-label="Edit ${escapeHTML(catName)} expense">
         <div class="expense-left">
           <span class="cat-icon-badge" aria-hidden="true">${iconSvg}</span>
           <div class="expense-main">
@@ -666,7 +693,10 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
             <div class="expense-meta">${dateHtml}${notePart}</div>
           </div>
         </div>
-        <div class="expense-amt">${formatINR(item.amount)}</div>
+        <div class="expense-right">
+          <div class="expense-amt">${formatINR(item.amount)}</div>
+          <span class="expense-edit-hint" aria-hidden="true">✎</span>
+        </div>
       </div>
     `;
   }
@@ -719,6 +749,7 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
       return;
     }
     homeRecentFeed.innerHTML = formatExpenseCards(recent);
+    bindExpenseRowClickHandlers(homeRecentFeed);
   }
 
   function renderFeed() {
@@ -734,6 +765,7 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
 
     const slice = matching.slice(0, visibleLimit);
     expenseFeed.innerHTML = formatGroupedActivityCards(slice);
+    bindExpenseRowClickHandlers(expenseFeed);
 
     const remaining = matching.length - slice.length;
     if (remaining > 0) {
@@ -743,10 +775,6 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
       loadMoreExpensesBtn.hidden = true;
     }
   }
-
-  /* -----------------------------------------------------------------------
-     INSIGHTS TAB: MONTHLY GRAPH TILE, STATIC DONUT CARD & YEARLY LIST
-     ----------------------------------------------------------------------- */
 
   function getMonthBucket(item) {
     const dt = getExpenseDateObj(item);
@@ -796,12 +824,8 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
     if (pct === null || pct === undefined || Number.isNaN(pct)) {
       return `<span class="mom-pct flat">—</span>`;
     }
-    if (pct > 0) {
-      return `<span class="mom-pct inc">+${pct.toFixed(1)}%</span>`;
-    }
-    if (pct < 0) {
-      return `<span class="mom-pct dec">${pct.toFixed(1)}%</span>`;
-    }
+    if (pct > 0) return `<span class="mom-pct inc">+${pct.toFixed(1)}%</span>`;
+    if (pct < 0) return `<span class="mom-pct dec">${pct.toFixed(1)}%</span>`;
     return `<span class="mom-pct flat">0.0%</span>`;
   }
 
@@ -835,19 +859,12 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
     const plotH = svgH - padTop - padBottom;
 
     if (!series.length) {
-      return `
-        <text x="${svgW / 2}" y="${svgH / 2}" text-anchor="middle" fill="#6b7280" font-size="12">
-          No expense data to plot
-        </text>
-      `;
+      return `<text x="${svgW / 2}" y="${svgH / 2}" text-anchor="middle" fill="#6b7280" font-size="12">No expense data to plot</text>`;
     }
 
     const maxVal = Math.max(...series.map((s) => s.total), 1);
     const points = series.map((pt, idx) => {
-      const x =
-        series.length === 1
-          ? padLeft + plotW / 2
-          : padLeft + (idx / (series.length - 1)) * plotW;
+      const x = series.length === 1 ? padLeft + plotW / 2 : padLeft + (idx / (series.length - 1)) * plotW;
       const ratio = pt.total / maxVal;
       const y = padTop + plotH - ratio * (plotH * 0.86);
       return { ...pt, x, y, idx };
@@ -950,9 +967,7 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
       deg = end;
       return `${entry.color} ${start.toFixed(1)}deg ${end.toFixed(1)}deg`;
     });
-    if (deg < 360) {
-      stops.push(`rgba(255, 255, 255, 0.08) ${deg.toFixed(1)}deg 360deg`);
-    }
+    if (deg < 360) stops.push(`rgba(255, 255, 255, 0.08) ${deg.toFixed(1)}deg 360deg`);
     insightDonutRing.style.background = `conic-gradient(${stops.join(", ")})`;
 
     const maxBarVal = visibleCats[0]?.val || 1;
@@ -983,17 +998,12 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
     const months = getChronologicalMonths(latestRows);
     const latest = months[months.length - 1];
 
-    monthlyPreviewBadge.textContent = latest
-      ? `${latest.label}: ${formatCompactINR(latest.total)}`
-      : "₹0";
+    monthlyPreviewBadge.textContent = latest ? `${latest.label}: ${formatCompactINR(latest.total)}` : "₹0";
     insightMonthlyPreviewSub.textContent = months.length
       ? `${months.length} month${months.length === 1 ? "" : "s"} • Tap for multi-month trend`
       : "No monthly expenses yet • Tap to open";
 
-    const peakIdx = months.reduce((best, curr, idx, arr) =>
-      curr.total > arr[best].total ? idx : best
-    , 0);
-
+    const peakIdx = months.reduce((best, curr, idx, arr) => (curr.total > arr[best].total ? idx : best), 0);
     monthlyPreviewSvg.innerHTML = buildLineChartMarkup({
       series: months,
       svgW: 360,
@@ -1007,21 +1017,11 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
   }
 
   function renderYearlyCategorySpendList({ scopeRows, months, activeMonth }) {
-    const targetYear =
-      activeMonth?.year ||
-      (months.length ? months[months.length - 1].year : new Date().getFullYear());
+    const targetYear = activeMonth?.year || (months.length ? months[months.length - 1].year : new Date().getFullYear());
+    yearlyCategoryTitle.textContent = targetYear ? `Category-Wise Spend (${targetYear})` : "Category-Wise Spend";
+    yearlyCategorySub.textContent = activeMonth?.prevLabel ? `${activeMonth.label} vs ${activeMonth.prevLabel}` : "vs previous month";
 
-    yearlyCategoryTitle.textContent = targetYear
-      ? `Category-Wise Spend (${targetYear})`
-      : "Category-Wise Spend";
-    yearlyCategorySub.textContent = activeMonth?.prevLabel
-      ? `${activeMonth.label} vs ${activeMonth.prevLabel}`
-      : "vs previous month";
-
-    const yearRows = targetYear
-      ? scopeRows.filter((r) => getMonthBucket(r).year === targetYear)
-      : scopeRows;
-
+    const yearRows = targetYear ? scopeRows.filter((r) => getMonthBucket(r).year === targetYear) : scopeRows;
     const filteredYearRows = focusCategoryId
       ? yearRows.filter((r) => String(r.category_id || "") === String(focusCategoryId))
       : yearRows;
@@ -1038,19 +1038,10 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
       const { year, key } = getMonthBucket(item);
       const amt = Number(item.amount || 0);
 
-      const curr = catStats.get(name) || {
-        id,
-        name,
-        yearTotal: 0,
-        byMonth: new Map()
-      };
+      const curr = catStats.get(name) || { id, name, yearTotal: 0, byMonth: new Map() };
       if (!curr.id && id) curr.id = id;
-      if (!targetYear || year === targetYear) {
-        curr.yearTotal += amt;
-      }
-      if (key) {
-        curr.byMonth.set(key, (curr.byMonth.get(key) || 0) + amt);
-      }
+      if (!targetYear || year === targetYear) curr.yearTotal += amt;
+      if (key) curr.byMonth.set(key, (curr.byMonth.get(key) || 0) + amt);
       catStats.set(name, curr);
     }
 
@@ -1067,16 +1058,12 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
       .map((c) => {
         const barPct = Math.max(6, Math.round((c.yearTotal / maxYearSpend) * 100));
         const isSel = Boolean(focusCategoryId) && String(c.id) === String(focusCategoryId);
-
         const currVal = activeMonth ? c.byMonth.get(activeMonth.key) || 0 : 0;
         const prevVal = prevMonth ? c.byMonth.get(prevMonth.key) || 0 : 0;
 
         let momPct = null;
-        if (prevMonth && prevVal > 0) {
-          momPct = Number((((currVal - prevVal) / prevVal) * 100).toFixed(1));
-        } else if (prevMonth && prevVal === 0 && currVal > 0) {
-          momPct = 100;
-        }
+        if (prevMonth && prevVal > 0) momPct = Number((((currVal - prevVal) / prevVal) * 100).toFixed(1));
+        else if (prevMonth && prevVal === 0 && currVal > 0) momPct = 100;
 
         const subText = prevMonth
           ? `${activeMonth.label}: ${formatINR(currVal)} vs ${prevMonth.label}: ${formatINR(prevVal)}`
@@ -1122,7 +1109,6 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
     const hasCat = Boolean(focusCategoryId);
     const catName = hasCat ? categoryNameById.get(focusCategoryId) || "Category" : "All Categories";
     resetFocusFiltersBtn.hidden = !hasCat && focusScope === "all" && !focusSelectedMonthKey;
-
     monthlyFocusTitle.textContent = hasCat ? `Monthly Spend • ${catName}` : "Monthly Spend Trend";
 
     const scopeRows = getFocusScopeRows();
@@ -1162,12 +1148,7 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
     } else {
       const sign = activeMonth.diff > 0 ? "+" : "";
       const pctPart = activeMonth.pct !== null ? ` (${sign}${activeMonth.pct.toFixed(1)}%)` : "";
-      const dirText =
-        activeMonth.diff > 0
-          ? "increased vs"
-          : activeMonth.diff < 0
-            ? "decreased vs"
-            : "unchanged vs";
+      const dirText = activeMonth.diff > 0 ? "increased vs" : activeMonth.diff < 0 ? "decreased vs" : "unchanged vs";
       momTrendHeadline.textContent = `${sign}${formatINR(activeMonth.diff)}${pctPart} vs ${activeMonth.prevLabel}`;
       momTrendDetail.textContent = `${activeMonth.label} (${formatINR(activeMonth.total)}) ${dirText} ${activeMonth.prevLabel} (${formatINR(activeMonth.prevTotal)}). Tap a month point on the graph to inspect.`;
     }
@@ -1199,15 +1180,9 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
 
   function openFocusGraph({ categoryId = "" } = {}) {
     isFocusGraphOpen = true;
-    if (categoryId) {
-      selectFocusFilterCategory(categoryId);
-    }
+    if (categoryId) selectFocusFilterCategory(categoryId);
     renderFocusedMonthlyGraph();
   }
-
-  /* -----------------------------------------------------------------------
-     DATA FETCHING & REFRESH PIPELINE
-     ----------------------------------------------------------------------- */
 
   async function refresh() {
     const ctx = getContext();
@@ -1218,22 +1193,13 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
 
     try {
       const allRows = await listExpenses({ familyId, userId, scope: "all" });
-
       latestRows = allRows;
 
       const totalVisible = allRows.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-      const totalShared = allRows
-        .filter((item) => !isPrivateExpense(item))
-        .reduce((sum, item) => sum + Number(item.amount || 0), 0);
-      const totalPrivate = allRows
-        .filter((item) => isPrivateExpense(item))
-        .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+      const totalShared = allRows.filter((item) => !isPrivateExpense(item)).reduce((sum, item) => sum + Number(item.amount || 0), 0);
+      const totalPrivate = allRows.filter((item) => isPrivateExpense(item)).reduce((sum, item) => sum + Number(item.amount || 0), 0);
 
-      latestTotals = {
-        all: totalVisible,
-        shared: totalShared,
-        private: totalPrivate
-      };
+      latestTotals = { all: totalVisible, shared: totalShared, private: totalPrivate };
 
       renderSummary();
       renderHomeRecent(allRows);
@@ -1247,10 +1213,6 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
       loadMoreExpensesBtn.hidden = true;
     }
   }
-
-  /* -----------------------------------------------------------------------
-     EVENT LISTENERS & FORM SUBMISSIONS
-     ----------------------------------------------------------------------- */
 
   insightMonthlyCard.addEventListener("click", () => openFocusGraph());
   insightMonthlyCard.addEventListener("keydown", (e) => {
@@ -1302,7 +1264,6 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
     e.preventDefault();
     const catName = budgetCategorySelect.value;
     const limit = parseFloat(categoryBudgetInput.value);
-
     if (!catName) {
       budgetStatus.textContent = "Choose a category first.";
       return;
@@ -1311,7 +1272,6 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
       budgetStatus.textContent = "Enter a valid category limit of ₹0 or more.";
       return;
     }
-
     if (limit === 0) {
       delete budgetConfig.categories[catName];
       saveBudgetForFamily();
@@ -1382,28 +1342,40 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
       return;
     }
 
+    const isEditing = Boolean(editingExpenseId);
     saveExpenseBtn.disabled = true;
-    expenseStatus.textContent = "Saving expense...";
+    expenseStatus.textContent = isEditing ? "Updating expense..." : "Saving expense...";
 
     try {
-      await addExpense({
-        familyId: ctx.membership.family_id,
-        userId: ctx.user.id,
-        amount,
-        categoryId: categoryInput.value || null,
-        note: noteInput.value,
-        isPrivate: isPrivateSelected
-      });
+      if (isEditing) {
+        await updateExpense({
+          id: editingExpenseId,
+          familyId: ctx.membership.family_id,
+          userId: ctx.user.id,
+          amount,
+          categoryId: categoryInput.value || null,
+          note: noteInput.value,
+          isPrivate: isPrivateSelected
+        });
+        expenseStatus.textContent = `Updated ${formatINR(amount)} (${isPrivateSelected ? "Private" : "Shared"}).`;
+      } else {
+        await addExpense({
+          familyId: ctx.membership.family_id,
+          userId: ctx.user.id,
+          amount,
+          categoryId: categoryInput.value || null,
+          note: noteInput.value,
+          isPrivate: isPrivateSelected
+        });
+        expenseStatus.textContent = `Saved ${formatINR(amount)} (${isPrivateSelected ? "Private" : "Shared"}).`;
+      }
 
-      amountInput.value = "";
-      noteInput.value = "";
-      selectCategory("");
+      startAddExpense();
       visibleLimit = PAGE_SIZE;
-      expenseStatus.textContent = `Saved ${formatINR(amount)} (${isPrivateSelected ? "Private" : "Shared"}).`;
       await refresh();
       if (typeof onSaved === "function") onSaved();
     } catch (err) {
-      expenseStatus.textContent = `Save failed: ${err.message}`;
+      expenseStatus.textContent = `${isEditing ? "Update" : "Save"} failed: ${err.message}`;
     } finally {
       saveExpenseBtn.disabled = false;
     }
@@ -1413,9 +1385,11 @@ export function createExpensesModule({ getContext, onSaved } = {}) {
     init({ familyId, categories, categoryError }) {
       loadBudgetForFamily(familyId);
       renderCategories(categories, categoryError);
+      startAddExpense();
       renderInsights();
       renderBudgetTab();
     },
+    startAddExpense,
     refresh,
     closePopups
   };

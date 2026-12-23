@@ -104,7 +104,7 @@ export async function listExpenses({ familyId, userId, scope = "all" }) {
 }
 
 /* =========================================================================
-   EXPENSE MUTATIONS (CREATE)
+   EXPENSE MUTATIONS (CREATE & UPDATE)
    ========================================================================= */
 
 export async function addExpense({ familyId, userId, amount, categoryId, note, isPrivate }) {
@@ -131,6 +131,44 @@ export async function addExpense({ familyId, userId, amount, categoryId, note, i
       description: note?.trim() || "",
       expense_date: today
     })
+    .select(
+      "id, family_id, created_by, owner_id, visibility, amount, category_id, description, expense_date, created_at"
+    )
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function updateExpense({ id, familyId, userId, amount, categoryId, note, isPrivate }) {
+  const {
+    data: { user },
+    error: authError
+  } = await supabase.auth.getUser();
+
+  if (authError) throw authError;
+
+  const actorId = user?.id || userId;
+  const visibility = isPrivate ? "private" : "shared";
+
+  const payload = {
+    visibility,
+    owner_id: isPrivate ? actorId : null,
+    amount: Number(amount),
+    category_id: categoryId || null,
+    description: note?.trim() || ""
+  };
+
+  let query = supabase
+    .from("expenses")
+    .update(payload)
+    .eq("id", id);
+
+  if (familyId) {
+    query = query.eq("family_id", familyId);
+  }
+
+  const { data, error } = await query
     .select(
       "id, family_id, created_by, owner_id, visibility, amount, category_id, description, expense_date, created_at"
     )

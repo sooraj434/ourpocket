@@ -164,7 +164,6 @@
            TAB 3: INSIGHTS (Monthly Trend Graph + Static Category Donut Card)
            ----------------------------------------------------------------- -->
       <div class="tab-panel" id="tabInsights" data-tab-panel="insights" hidden>
-        <!-- Overview Tiles: Monthly Chart Preview + Static Donut Card -->
         <div class="view-stack" id="insightsOverviewStack">
           <section
             class="section-card insight-tile-card"
@@ -193,7 +192,6 @@
             </div>
           </section>
 
-          <!-- Static Donut Breakdown Card (no expand/trend action) -->
           <section class="section-card breakdown-donut-card" aria-label="Category spend breakdown">
             <div class="breakdown-ring-wrap">
               <div class="breakdown-ring" id="insightDonutRing">
@@ -211,7 +209,6 @@
           </section>
         </div>
 
-        <!-- Focused Monthly Spend View (shown when selecting Monthly Spend card) -->
         <section class="section-card monthly-focus-view" id="monthlyFocusView" hidden>
           <div class="card-header-row">
             <div>
@@ -353,7 +350,7 @@
   </div>
 
   <!-- =====================================================================
-       MODAL 2: ADD EXPENSE SHEET (TRIGGERED BY CENTER "+" FAB)
+       MODAL 2: ADD / EDIT EXPENSE SHEET (TRIGGERED BY "+" FAB OR EXPENSE ROW)
        ===================================================================== -->
   <div class="sheet-backdrop" id="addExpenseSheet" hidden>
     <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
@@ -534,7 +531,10 @@
     });
 
     jumpActivityBtn.addEventListener("click", () => setActiveTab("activity"));
-    openAddExpenseBtn.addEventListener("click", openSheet);
+    openAddExpenseBtn.addEventListener("click", () => {
+      expensesMod.startAddExpense();
+      openSheet();
+    });
     closeSheetBtn.addEventListener("click", closeSheet);
     addExpenseSheet.addEventListener("click", (e) => {
       if (e.target === addExpenseSheet) closeSheet();
@@ -542,6 +542,7 @@
 
     const expensesMod = createExpensesModule({
       getContext: () => currentCtx,
+      onOpenEdit: () => openSheet(),
       onSaved: () => closeSheet()
     });
 
